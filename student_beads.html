@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bead Bag Simulator</title>
+<style>
+:root{--ink:#1f2430;--muted:#5d6475;--line:#d9dce3;--bg:#f6f5f1;--card:#fff;--accent:#2f5d8a;--accent2:#e8eff6}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:17px;line-height:1.4}
+header{padding:14px 24px;border-bottom:1px solid var(--line);background:var(--card);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{font-size:21px;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff}
+label.chk{font-size:15px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
+main{max-width:1120px;margin:0 auto;padding:20px 24px 40px}
+.subtitle{margin:0 0 16px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(290px,370px) 1fr;gap:20px;align-items:start}
+@media (max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card+.card{margin-top:20px}
+.card h2{font-size:13px;margin:0 0 12px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+
+/* bag */
+.bag{background:linear-gradient(#efe6d4,#e3d6bd);border:2px solid #cdbb98;border-radius:26px 26px 70px 70px;padding:22px 18px 30px;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;justify-items:center;transform-origin:50% 0}
+.bag.shake{animation:shake .5s ease-in-out}
+@keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(2deg)}}
+.bagnote{font-size:14px;color:var(--muted);margin:10px 2px 0}
+
+/* beads */
+.bead{width:44px;height:44px;border-radius:50%;flex:none;transition:transform .2s,box-shadow .2s;box-shadow:inset -3px -4px 6px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.15)}
+.bead.sm{width:26px;height:26px}
+.bead.lg{width:72px;height:72px}
+.bead.sparkle{border:1px solid #8fb4d6;background:
+ radial-gradient(circle at 28% 30%,#fff 0 2px,transparent 3px),
+ radial-gradient(circle at 66% 52%,#fff 0 1.6px,transparent 2.6px),
+ radial-gradient(circle at 44% 76%,#fff 0 1.6px,transparent 2.6px),
+ radial-gradient(circle at 74% 26%,#fff 0 1.2px,transparent 2.2px),
+ radial-gradient(circle at 35% 30%,#f3f8ff,#c4dcf2 55%,#8fb7dc)}
+.bead.plain{border:1px solid #b7c2cc;background:radial-gradient(circle at 35% 30%,#fff,#eef2f5 55%,#cdd6de)}
+.bead.silver{border:1px solid #6d727a;background:radial-gradient(circle at 35% 30%,#fff,#cfd2d7 30%,#8c9199 70%,#5d626a)}
+.bead.gold{border:1px solid #8a641c;background:radial-gradient(circle at 35% 30%,#fff7d1,#ecc85e 30%,#bf8c2c 70%,#80591a)}
+.bead.picked{transform:scale(1.28);box-shadow:0 0 0 4px var(--accent),0 4px 10px rgba(0,0,0,.25)}
+.bag.dim .bead:not(.picked){opacity:.45}
+
+/* buttons */
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button.b{font:inherit;font-size:16px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+button.b:hover{background:#f3f4f7}
+button.b.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.b.primary:hover{background:#264d73}
+button.b:disabled{opacity:.5;cursor:default}
+button.b.small{font-size:14px;padding:6px 11px}
+
+/* result */
+.result{display:flex;gap:16px;align-items:center;min-height:80px}
+.result .txt{font-size:20px}
+.result .txt small{display:block;font-size:15px;color:var(--muted)}
+.history{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;min-height:26px;align-items:center}
+.history .lbl{font-size:13px;color:var(--muted);margin-right:4px}
+
+/* tally table */
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.04em}
+.catname{display:inline-flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;flex:none}
+.big{font-size:22px;font-weight:650}
+.prob{color:var(--accent)}
+.hideprob .prob{display:none}
+tfoot th,tfoot td{border-bottom:0;font-weight:650}
+
+/* chart */
+.chart{margin-top:6px}
+.crow{display:grid;grid-template-columns:150px 1fr 64px;gap:12px;align-items:center;margin:10px 0}
+.crow .lab{font-size:15px;display:flex;align-items:center;gap:8px}
+.track{position:relative;height:28px;background:#f0f1f4;border-radius:6px}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .3s}
+.mark{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px}
+.hideprob .mark{display:none}
+.crow .val{font-variant-numeric:tabular-nums;font-weight:650;text-align:right}
+.axis{display:grid;grid-template-columns:150px 1fr 64px;gap:12px;font-size:12px;color:var(--muted)}
+.axis div:nth-child(2){display:flex;justify-content:space-between}
+.legend{font-size:13px;color:var(--muted);margin-top:8px}
+.hideprob .legend .pl{display:none}
+
+/* pool */
+.pool input{width:86px;font:inherit;font-size:20px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums}
+.pool input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.pool td.rowtot{color:var(--muted);font-size:18px}
+.pool tfoot td{font-size:22px}
+.pool tfoot tr.tot td,.pool tfoot tr.tot th{border-top:2px solid var(--ink)}
+.x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 6px;border-radius:4px}
+.x:hover{background:#f3f4f7;color:#b3261e}
+.poolhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.poolhead .n{font-size:18px}
+footer{max-width:1120px;margin:0 auto;padding:0 24px 30px;font-size:13px;color:var(--muted)}
+.hidden{display:none!important}
+</style>
+</head>
+<body class="hideprob">
+<header>
+  <h1>Bead Bag Simulator</h1>
+  <div class="controls">
+    <div class="seg" id="actSeg">
+      <button data-act="1" class="on">Activity 1</button>
+      <button data-act="2">Activity 2</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="showProb"> Show probabilities</label>
+  </div>
+</header>
+
+<main>
+  <p class="subtitle" id="subtitle"></p>
+
+  <!-- SIMULATOR -->
+  <section id="simView">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>The bag (20 beads)</h2>
+          <div class="bag" id="bag"></div>
+          <p class="bagnote">6 sparkle clear · 8 plain clear · 2 silver metallic · 4 gold metallic</p>
+          <div class="btns">
+            <button class="b primary" id="draw1">Mix &amp; draw 1</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>Last draw</h2>
+          <div class="result" id="result"><div class="txt"><small>Click “Mix &amp; draw 1” to pull a bead without looking.</small></div></div>
+          <div class="history" id="history"></div>
+        </div>
+        <div class="card">
+          <h2>Your tally</h2>
+          <table>
+            <thead><tr><th>Bead</th><th>Count</th><th>Proportion</th><th class="prob">Probability</th></tr></thead>
+            <tbody id="tallyBody"></tbody>
+            <tfoot><tr><th>Total draws</th><td class="big" id="tallyTotal">0</td><td></td><td class="prob"></td></tr></tfoot>
+          </table>
+          <div class="chart" id="simChart"></div>
+          <div class="btns"><button class="b small" id="resetSim">Reset my tally</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer>Every draw is made from the full bag of 20, so it works like putting the bead back each time (sampling with replacement).</footer>
+
+<script>
+(function(){
+const TYPES={
+  sparkle:{name:'sparkle clear',n:6,color:'#6fa8dc'},
+  plain:{name:'plain clear',n:8,color:'#a7b6c4'},
+  silver:{name:'silver metallic',n:2,color:'#6f757e'},
+  gold:{name:'gold metallic',n:4,color:'#c9952f'}
+};
+const ACTS={
+  1:{sub:'Activity 1: What is the probability of drawing a clear bead?',
+     cats:[{key:'clear',name:'Clear',types:['sparkle','plain'],color:'#6fa8dc'},
+           {key:'metallic',name:'Metallic',types:['silver','gold'],color:'#6f757e'}]},
+  2:{sub:'Activity 2: Probability model for all four bead types.',
+     cats:['sparkle','plain','silver','gold'].map(t=>({key:t,name:cap(TYPES[t].name),types:[t],color:TYPES[t].color}))}
+};
+ACTS[1].cats.forEach(c=>c.n=c.types.reduce((s,t)=>s+TYPES[t].n,0));
+ACTS[2].cats.forEach(c=>c.n=TYPES[c.types[0]].n);
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+
+// state
+let act=1, busy=false, pickedIdx=-1;
+let bag=[];
+Object.keys(TYPES).forEach(t=>{for(let i=0;i<TYPES[t].n;i++)bag.push(t)});
+shuffle(bag);
+const sim={1:{},2:{}}, hist={1:[],2:[]};
+function resetSimAct(a){ACTS[a].cats.forEach(c=>sim[a][c.key]=0);hist[a]=[]}
+resetSimAct(1);resetSimAct(2);
+
+
+function rand(n){
+  if(window.crypto&&crypto.getRandomValues){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+  return Math.floor(Math.random()*n);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function catOf(type){return ACTS[act].cats.find(c=>c.types.includes(type))}
+function fmt(p,total){return total===0?'—':p.toFixed(total>=100?3:2)}
+function probText(c){return c.n+'/20 = '+(c.n/20).toFixed(2)}
+function beadEl(type,size){const d=document.createElement('div');d.className='bead '+type+(size?' '+size:'');d.title=TYPES[type].name;return d}
+
+// bag
+function renderBag(){
+  const el=$('#bag');el.innerHTML='';
+  bag.forEach((t,i)=>{const b=beadEl(t);if(i===pickedIdx)b.classList.add('picked');el.appendChild(b)});
+  el.classList.toggle('dim',pickedIdx>=0);
+}
+
+// drawing
+function record(i){const t=bag[i];sim[act][catOf(t).key]++;hist[act].unshift(t);if(hist[act].length>12)hist[act].length=12}
+function setBusy(v){busy=v;$('#draw1').disabled=v}
+function drawOne(){
+  if(busy)return;setBusy(true);
+  pickedIdx=-1;renderBag();
+  const bagEl=$('#bag');bagEl.classList.remove('shake');void bagEl.offsetWidth;bagEl.classList.add('shake');
+  setTimeout(()=>{
+    bagEl.classList.remove('shake');
+    shuffle(bag);
+    const i=rand(20);record(i);pickedIdx=i;
+    renderBag();showResult(bag[i],1);renderSim();setBusy(false);
+  },520);
+}
+function showResult(type,k){
+  const c=catOf(type), r=$('#result');r.innerHTML='';
+  r.appendChild(beadEl(type,'lg'));
+  const t=document.createElement('div');t.className='txt';
+  const extra=act===1?' <small>That counts as <b>'+c.name.toLowerCase()+'</b>.</small>':'';
+  t.innerHTML=(k>1?'<small>Drew '+k.toLocaleString()+' beads. The last one was:</small>':'You drew a')+' <b>'+TYPES[type].name+'</b> bead.'+extra;
+  r.appendChild(t);
+}
+
+// sim render
+function renderSim(){
+  const cats=ACTS[act].cats, counts=sim[act];
+  const total=cats.reduce((s,c)=>s+counts[c.key],0);
+  $('#tallyBody').innerHTML=cats.map(c=>{
+    const n=counts[c.key];
+    return '<tr><td><span class="catname"><span class="sw" style="background:'+c.color+'"></span>'+c.name+'</span></td>'+
+      '<td class="big">'+n.toLocaleString()+'</td><td class="big">'+fmt(total?n/total:0,total)+'</td>'+
+      '<td class="prob">'+probText(c)+'</td></tr>';
+  }).join('');
+  $('#tallyTotal').textContent=total.toLocaleString();
+  drawChart($('#simChart'),cats,cats.map(c=>counts[c.key]),total);
+  const h=$('#history');h.innerHTML='';
+  if(hist[act].length){const l=document.createElement('span');l.className='lbl';l.textContent='Recent:';h.appendChild(l);hist[act].forEach(t=>h.appendChild(beadEl(t,'sm')))}
+}
+
+function drawChart(el,cats,counts,total){
+  let html='';
+  cats.forEach((c,i)=>{
+    const p=total?counts[i]/total:0;
+    html+='<div class="crow"><div class="lab"><span class="sw" style="background:'+c.color+'"></span>'+c.name+'</div>'+
+      '<div class="track"><div class="fill" style="width:'+(p*100)+'%;background:'+c.color+'"></div>'+
+      '<div class="mark" style="left:'+(c.n/20*100)+'%" title="Probability '+(c.n/20).toFixed(2)+'"></div></div>'+
+      '<div class="val">'+fmt(p,total)+'</div></div>';
+  });
+  html+='<div class="axis"><div></div><div><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1</span></div><div></div></div>';
+  html+='<div class="legend">Bar = observed proportion<span class="pl"> · black line = probability</span></div>';
+  el.innerHTML=html;
+}
+
+// controls
+function renderAll(){
+  $('#subtitle').textContent=ACTS[act].sub;
+  $$('#actSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.act===act));
+  renderBag();renderSim();
+  const h=hist[act];if(h.length)showResult(h[0],1);else $('#result').innerHTML='<div class="txt"><small>Click “Mix &amp; draw 1” to pull a bead without looking.</small></div>';
+}
+$('#actSeg').onclick=e=>{const a=e.target.dataset.act;if(!a||busy)return;act=+a;pickedIdx=-1;renderAll()};
+$('#showProb').onchange=e=>document.body.classList.toggle('hideprob',!e.target.checked);
+$('#draw1').onclick=drawOne;
+$('#resetSim').onclick=()=>{resetSimAct(act);pickedIdx=-1;renderAll()};
+renderAll();
+})();
+</script>
+</body>
+</html>
