@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerrymandering Grid Lab</title>
+<style>
+:root{--blue:#1d4ed8;--red:#c81e1e;--tie:#6b7280;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--bg:#f6f7f9;}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);font-size:16px;line-height:1.4}
+header{padding:14px 22px;background:#fff;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+main{display:flex;flex-wrap:wrap;gap:20px;padding:20px;align-items:flex-start}
+#left{flex:0 0 auto;display:flex;flex-direction:column;gap:12px;max-width:100%}
+#right{flex:1 1 440px;display:flex;flex-direction:column;gap:14px;min-width:300px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+label{font-size:14px}
+button{font:inherit;font-size:14px;padding:6px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{background:#f1f3f5}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.primary{background:#111827;color:#fff;border-color:#111827}
+select,input[type=number]{font:inherit;font-size:14px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+input[type=range]{vertical-align:middle}
+#grid{display:grid;width:max-content;user-select:none;-webkit-user-select:none;touch-action:none;background:#fff;border:3px solid #111;cursor:pointer}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;border:0 solid #e5e7eb}
+.dot{width:60%;height:60%;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;pointer-events:none}
+.dot.b{background:var(--blue)} .dot.r{background:var(--red)}
+.cell.poll .dot{box-shadow:0 0 0 4px #facc15}
+.badge{position:absolute;top:2px;left:2px;font-size:11px;font-weight:700;padding:0 4px;border-radius:4px;color:#fff;line-height:15px;pointer-events:none;white-space:nowrap}
+#palette button{min-width:46px;font-weight:600}
+#palette .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-1px;margin-right:4px}
+.big{font-size:20px;font-weight:700}
+.blue{color:var(--blue)} .red{color:var(--red)} .muted{color:var(--muted)}
+#seatbar{display:flex;gap:3px;margin:6px 0 2px}
+#seatbar div{flex:1;height:22px;border-radius:4px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+td,th{padding:3px 6px;border-bottom:1px solid #eee;text-align:center}
+th{color:var(--muted);font-weight:600}
+.warn{color:#b45309;font-size:14px}
+.ok{color:#15803d;font-size:14px}
+.hist svg{width:100%;max-width:520px;height:auto;display:block}
+.small{font-size:13px;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600}
+details p, details li{font-size:14px}
+#hint{font-size:14px;color:var(--muted);max-width:520px}
+#shareout{width:100%;font-size:12px;margin-top:6px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gerrymandering Grid Lab</h1>
+  <p>Paint voters, draw equal-size districts, and compare your map with every possible map (or a random sample of them).</p>
+</header>
+<main>
+  <section id="left">
+    <div class="row">
+      <button id="modeVoters" class="on">Paint voters</button>
+      <button id="modeDistricts">Draw districts</button>
+      <button id="undoBtn" title="Ctrl+Z">Undo</button>
+    </div>
+    <div id="grid"></div>
+    <div id="hint"></div>
+    <div id="palette" class="row"></div>
+    <div class="row" id="distTools">
+      <button id="randMapBtn">Random legal map</button>
+      <button id="clearDistBtn">Clear districts</button>
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="panel">
+      <h2>Results</h2>
+      <div id="popvote"></div>
+      <div id="seats" class="big"></div>
+      <div id="seatbar"></div>
+      <div id="validity"></div>
+      <table id="tally"></table>
+      <div id="metrics" class="small" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px">
+        <label>Challenge:
+          <select id="challenge">
+            <option value="">(none)</option>
+            <option value="blueMaj">Blue wins a majority of seats</option>
+            <option value="redMaj">Red wins a majority of seats</option>
+            <option value="minorityMaj">The party with fewer votes wins a majority</option>
+            <option value="blueSweep">Blue wins every seat</option>
+            <option value="redSweep">Red wins every seat</option>
+            <option value="noTies">A map with no tied districts</option>
+          </select>
+        </label>
+        <span id="challengeResult"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>All possible maps (the sampling distribution)</h2>
+      <div class="row">
+        <button id="enumBtn" class="primary">Analyze all possible maps</button>
+        <button id="sampleBtn">Draw 1,000 random maps</button>
+        <label>Ties count as
+          <select id="tieRule">
+            <option value="split">½ seat each</option>
+            <option value="none">no seat</option>
+          </select>
+        </label>
+      </div>
+      <div id="ensStatus" class="small"></div>
+      <div id="ensHist" class="hist"></div>
+      <div id="ensStats" style="font-size:14px"></div>
+      <div class="row" id="ensLoad" style="display:none">
+        <button id="loadBlue">Load best map for Blue</button>
+        <button id="loadRed">Load best map for Red</button>
+        <button id="loadRand">Load a random map</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Voters</h2>
+      <div class="row">
+        <label>Preset:
+          <select id="preset">
+            <option value="">Choose…</option>
+            <option value="half">4×4, half and half (8 blue, 8 red)</option>
+            <option value="classic">5×5, 60% blue (15 of 25)</option>
+            <option value="checker">4×4 checkerboard</option>
+            <option value="city">6×6 “city” + 1 blue voter (class example)</option>
+            <option value="big">9×9, clustered, 55% blue</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>% blue <input type="range" id="pct" min="0" max="100" value="50"> <span id="pctOut">50%</span></label>
+      </div>
+      <div class="row">
+        <label>Clustering <input type="range" id="clus" min="0" max="8" value="0"> <span id="clusOut">0 (random)</span></label>
+      </div>
+      <div class="row">
+        <button id="randVotersBtn">Random voters</button>
+        <button id="swapBtn">Swap colors</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Poll the population</h2>
+      <div class="row">
+        <label>Sample size n <input type="number" id="pollN" min="1" value="5" style="width:64px"></label>
+        <button id="pollBtn">Take one poll</button>
+        <button id="poll500Btn">Run 500 polls</button>
+        <button id="pollClearBtn">Clear</button>
+      </div>
+      <div id="pollOut" style="font-size:14px"></div>
+      <div id="pollHist" class="hist"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Grid setup</h2>
+      <div class="row">
+        <label>Rows <select id="rows"></select></label>
+        <label>Columns <select id="cols"></select></label>
+        <label>District size <select id="ksel"></select></label>
+        <button id="applyGrid">Apply (resets map)</button>
+      </div>
+      <div class="small" id="gridInfo"></div>
+      <div class="row">
+        <button id="shareBtn">Copy link to this map</button>
+      </div>
+      <input id="shareout" readonly>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>Teaching notes</summary>
+        <ul>
+          <li><b>Districts as samples.</b> Each district is a sample of size k from the population. Who wins it depends on <i>which</i> voters end up in it. Drawing districts on purpose is like choosing a biased sample.</li>
+          <li><b>The sampling distribution of maps.</b> “Analyze all possible maps” lists every legal map: equal size, connected, every cell used. The histogram shows how many seats Blue wins across all of them. Where does your map land? A map in the far tail is unlikely to have been drawn by chance. That is the same idea as a p-value, and expert witnesses use it in real redistricting cases (“ensemble analysis”).</li>
+          <li><b>Exact vs. sampled.</b> Small grids are listed exactly (4×4 into 4 districts has 117 maps; 5×5 into 5 has 4,006). Larger grids have too many to list, so the app draws random maps by cutting random spanning trees. That is the usual approach in practice, but it is not perfectly uniform.</li>
+          <li><b>Why odd district sizes?</b> With an even size and a 50/50 population, ties are common and the story gets muddy. Districts of 5 or 9 always have a winner.</li>
+          <li><b>Packing and cracking.</b> Gerrymanderers pack the other side's voters into a few lopsided districts and crack the rest across districts they narrowly lose. The <i>efficiency gap</i> measures this with “wasted” votes: every vote for a loser, plus every vote for a winner beyond the bare majority.</li>
+          <li><b>Polls vs. districts.</b> A random poll estimates the popular vote without bias. Districts don't have to reflect it at all. Try the 5×5 preset: the same 60/40 electorate can give Blue 5 seats or only 2.</li>
+          <li><b>Clustering matters.</b> Clustered (segregated) voters make lopsided districts happen naturally, even without intent. Compare histograms at clustering 0 and 6 with the same % blue.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+// CORE-START
+let R=4,C=4,K=4,N=16,D=4;
+let nbrs=[];
+let voters=[];
+let tieRule='split';
+function setDims(r,c,k){
+  R=r;C=c;K=k;N=r*c;D=N/k;nbrs=[];
+  for(let i=0;i<N;i++){
+    const y=Math.floor(i/C),x=i%C,a=[];
+    if(y>0)a.push(i-C); if(y<R-1)a.push(i+C); if(x>0)a.push(i-1); if(x<C-1)a.push(i+1);
+    nbrs.push(a);
+  }
+}
+// Do the unassigned regions all have sizes divisible by K?
+function remainderOK(plan){
+  const seen=new Uint8Array(N);
+  for(let i=0;i<N;i++){
+    if(plan[i]>=0||seen[i])continue;
+    let size=0;const st=[i];seen[i]=1;
+    while(st.length){const v=st.pop();size++;for(const w of nbrs[v]) if(plan[w]<0&&!seen[w]){seen[w]=1;st.push(w);}}
+    if(size%K)return false;
+  }
+  return true;
+}
+// Redelmeier enumeration of connected sets of size K containing anchor, using only free cells
+function connectedSets(anchor,plan,cb){
+  const seen=new Uint8Array(N);const set=[anchor];seen[anchor]=1;
+  const init=[];for(const w of nbrs[anchor]) if(plan[w]<0){seen[w]=1;init.push(w);}
+  let stop=false;
+  function rec(untried){
+    if(stop)return;
+    if(set.length===K){if(cb(set))stop=true;return;}
+    const u=untried.slice();
+    while(u.length&&!stop){
+      const v=u.pop();set.push(v);
+      const added=[];
+      for(const w of nbrs[v]) if(!seen[w]&&plan[w]<0){seen[w]=1;added.push(w);}
+      rec(u.concat(added));
+      for(const w of added)seen[w]=0;
+      set.pop();
+    }
+  }
+  rec(init);
+}
+function enumeratePlans(limitMs,cap){
+  const plan=new Int8Array(N).fill(-1),plans=[];let aborted=false,checks=0;const t0=Date.now();
+  function rec(d){
+    if(aborted)return;
+    if(d===D){plans.push(plan.slice());if(plans.length>cap)aborted=true;return;}
+    if((++checks&255)===0&&Date.now()-t0>limitMs){aborted=true;return;}
+    let a=0;while(plan[a]>=0)a++;
+    connectedSets(a,plan,set=>{
+      for(const c of set)plan[c]=d;
+      if(remainderOK(plan))rec(d+1);
+      for(const c of set)plan[c]=-1;
+      return aborted;
+    });
+  }
+  rec(0);
+  return {plans,complete:!aborted};
+}
+// Wilson's algorithm: uniform random spanning tree on the free cells
+function randomSpanningTree(free){
+  const inF=new Uint8Array(N);for(const c of free)inF[c]=1;
+  const inTree=new Uint8Array(N),next=new Int32Array(N).fill(-1),parent=new Int32Array(N).fill(-1);
+  const root=free[Math.floor(Math.random()*free.length)];inTree[root]=1;
+  for(const s of free){
+    let u=s;
+    while(!inTree[u]){const nb=nbrs[u].filter(w=>inF[w]);const w=nb[Math.floor(Math.random()*nb.length)];next[u]=w;u=w;}
+    u=s;while(!inTree[u]){inTree[u]=1;parent[u]=next[u];u=next[u];}
+  }
+  return {parent,root};
+}
+function cutSubtree(parent,root,free){
+  const kids=new Map();for(const c of free)kids.set(c,[]);
+  for(const c of free) if(c!==root)kids.get(parent[c]).push(c);
+  const order=[root];for(let i=0;i<order.length;i++)for(const k of kids.get(order[i]))order.push(k);
+  const size=new Map();
+  for(let i=order.length-1;i>=0;i--){const v=order[i];let s=1;for(const k of kids.get(v))s+=size.get(k);size.set(v,s);}
+  const cands=free.filter(c=>c!==root&&size.get(c)===K);
+  if(!cands.length)return null;
+  const top=cands[Math.floor(Math.random()*cands.length)];
+  const out=[top];for(let i=0;i<out.length;i++)for(const k of kids.get(out[i]))out.push(k);
+  return out;
+}
+function randomPlan(){
+  for(let attempt=0;attempt<300;attempt++){
+    const plan=new Int8Array(N).fill(-1);let free=[...Array(N).keys()];let ok=true;
+    for(let d=0;d<D-1;d++){
+      let cut=null;
+      for(let t=0;t<40&&!cut;t++){const {parent,root}=randomSpanningTree(free);cut=cutSubtree(parent,root,free);}
+      if(!cut){ok=false;break;}
+      for(const c of cut)plan[c]=d;
+      free=free.filter(c=>plan[c]<0);
+    }
+    if(!ok)continue;
+    for(const c of free)plan[c]=D-1;
+    return plan;
+  }
+  return null;
+}
+function districtCounts(plan){
+  const b=new Array(D).fill(0),n=new Array(D).fill(0);
+  for(let i=0;i<N;i++){const d=plan[i];if(d>=0){n[d]++;b[d]+=voters[i];}}
+  return {b,n};
+}
+function outcome(plan){
+  const {b,n}=districtCounts(plan);let bw=0,rw=0,t=0;
+  for(let d=0;d<D;d++){const r=n[d]-b[d];if(b[d]>r)bw++;else if(r>b[d])rw++;else t++;}
+  return {bw,rw,t};
+}
+function blueSeatValue(o){return o.bw+(tieRule==='split'?o.t/2:0);}
+// CORE-END
+
+/* ---------- app state ---------- */
+let dist=[];          // district id per cell, -1 = unassigned
+let mode='voters';
+let curD=0;
+let ensemble=null;    // {plans, complete}
+let pollCells=new Set();
+let history=[];
+let gridPct=50, gridClus=0;
+
+const $=id=>document.getElementById(id);
+const distColor=d=>`hsl(${(d*137.508+50)%360},70%,86%)`;
+
+function snapshot(){history.push({voters:voters.slice(),dist:dist.slice()});if(history.length>150)history.shift();}
+function undo(){const s=history.pop();if(!s)return;voters=s.voters;dist=s.dist;pollCells.clear();refresh(true);}
+
+function newGrid(r,c,k){
+  setDims(r,c,k);
+  voters=new Array(N).fill(0);dist=new Array(N).fill(-1);
+  ensemble=null;pollCells.clear();curD=0;history=[];
+  buildGrid();buildPalette();syncSetupControls();
+  $('ensHist').innerHTML='';$('ensStats').innerHTML='';$('ensStatus').textContent='';$('ensLoad').style.display='none';
+  $('pollOut').innerHTML='';$('pollHist').innerHTML='';
+}
+
+/* ---------- grid ---------- */
+let cellEls=[];
+function buildGrid(){
+  const g=$('grid');g.innerHTML='';
+  const size=Math.max(30,Math.min(72,Math.floor(Math.min(560,window.innerWidth-50)/Math.max(R,C))));
+  g.style.gridTemplateColumns=`repeat(${C},${size}px)`;
+  g.style.gridTemplateRows=`repeat(${R},${size}px)`;
+  cellEls=[];
+  for(let i=0;i<N;i++){
+    const el=document.createElement('div');el.className='cell';el.dataset.i=i;
+    el.style.fontSize=Math.max(11,Math.floor(size*0.3))+'px';
+    el.innerHTML='<div class="dot"></div><span class="badge"></span>';
+    g.appendChild(el);cellEls.push(el);
+  }
+}
+function updateGrid(){
+  const {b,n}=districtCounts(dist);
+  const first=new Array(D).fill(-1);
+  for(let i=0;i<N;i++){const d=dist[i];if(d>=0&&first[d]<0)first[d]=i;}
+  for(let i=0;i<N;i++){
+    const el=cellEls[i],d=dist[i],y=Math.floor(i/C),x=i%C;
+    el.style.background=d>=0?distColor(d):'#fff';
+    const thick='3px solid #111',thin='1px solid #e5e7eb';
+    el.style.borderTop=y===0?'0':(dist[i-C]!==d||d<0&&dist[i-C]>=0?thick:thin);
+    el.style.borderLeft=x===0?'0':(dist[i-1]!==d?thick:thin);
+    if(y>0&&d<0&&dist[i-C]<0)el.style.borderTop=thin;
+    if(x>0&&d<0&&dist[i-1]<0)el.style.borderLeft=thin;
+    const dot=el.firstChild;dot.className='dot '+(voters[i]?'b':'r');dot.textContent=voters[i]?'B':'R';
+    el.classList.toggle('poll',pollCells.has(i));
+    const badge=el.lastChild;
+    if(d>=0&&first[d]===i){
+      const r=n[d]-b[d];let col='#9ca3af',txt=`${d+1}`;
+      if(n[d]===K){col=b[d]>r?'var(--blue)':r>b[d]?'var(--red)':'var(--tie)';if(b[d]===r)txt+=' tie';}
+      else txt+=` ${n[d]}/${K}`;
+      badge.style.display='block';badge.style.background=col;badge.textContent=txt;
+    } else badge.style.display='none';
+  }
+}
+
+/* ---------- painting ---------- */
+let painting=false,paintVal=null,lastCell=-1;
+function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);const c=el&&el.closest('.cell');return c&&c.parentNode===$('grid')?+c.dataset.i:-1;}
+function applyPaint(i){
+  if(i<0||i===lastCell)return;lastCell=i;
+  if(mode==='voters'){if(paintVal===null)paintVal=voters[i]?0:1;voters[i]=paintVal;}
+  else{ if(paintVal===null)paintVal=(dist[i]===curD&&curD>=0)?-1:curD; dist[i]=paintVal;}
+  refresh();
+}
+$('grid').addEventListener('pointerdown',e=>{e.preventDefault();snapshot();painting=true;paintVal=null;lastCell=-1;pollCells.clear();applyPaint(cellAt(e));});
+$('grid').addEventListener('pointermove',e=>{if(painting)applyPaint(cellAt(e));});
+window.addEventListener('pointerup',()=>{painting=false;});
+window.addEventListener('pointercancel',()=>{painting=false;});
+
+/* ---------- palette & mode ---------- */
+function buildPalette(){
+  const p=$('palette');p.innerHTML='';
+  if(mode!=='districts'){p.style.display='none';$('distTools').style.display='flex';return;}
+  p.style.display='flex';
+  const counts=new Array(D).fill(0);for(const d of dist)if(d>=0)counts[d]++;
+  for(let d=0;d<D;d++){
+    const b=document.createElement('button');b.className=d===curD?'on':'';
+    b.innerHTML=`<span class="sw" style="background:${distColor(d)}"></span>${d+1} <span class="small" style="color:inherit;opacity:.75">${counts[d]}/${K}</span>`;
+    b.onclick=()=>{curD=d;buildPalette();};p.appendChild(b);
+  }
+  const er=document.createElement('button');er.textContent='Eraser';er.className=curD===-1?'on':'';
+  er.onclick=()=>{curD=-1;buildPalette();};p.appendChild(er);
+}
+function setMode(m){
+  mode=m;$('modeVoters').classList.toggle('on',m==='voters');$('modeDistricts').classList.toggle('on',m==='districts');
+  $('hint').textContent=m==='voters'
+    ?'Click or drag to switch voters between Blue and Red.'
+    :`Pick a district below, then click or drag to assign cells. Each district needs exactly ${K} connected cells. Click a cell again to unassign it. Number keys pick districts.`;
+  buildPalette();
+}
+$('modeVoters').onclick=()=>setMode('voters');
+$('modeDistricts').onclick=()=>setMode('districts');
+$('undoBtn').onclick=undo;
+window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();return;}
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(mode==='districts'&&/^[1-9]$/.test(e.key)&&+e.key<=D){curD=+e.key-1;buildPalette();}
+});
+$('randMapBtn').onclick=()=>{const p=randomPlan();if(!p)return;snapshot();dist=Array.from(p);refresh();};
+$('clearDistBtn').onclick=()=>{snapshot();dist=new Array(N).fill(-1);refresh();};
+
+/* ---------- validation & results ---------- */
+function validate(){
+  const issues=[];const cells=Array.from({length:D},()=>[]);let un=0;
+  for(let i=0;i<N;i++){if(dist[i]<0)un++;else cells[dist[i]].push(i);}
+  if(un)issues.push(`${un} cell${un>1?'s are':' is'} not in any district.`);
+  for(let d=0;d<D;d++){
+    const cs=cells[d];
+    if(cs.length!==K){issues.push(`District ${d+1} has ${cs.length} cells (needs ${K}).`);continue;}
+    const set=new Set(cs),seen=new Set([cs[0]]),st=[cs[0]];
+    while(st.length){const v=st.pop();for(const w of nbrs[v])if(set.has(w)&&!seen.has(w)){seen.add(w);st.push(w);}}
+    if(seen.size!==K)issues.push(`District ${d+1} is not connected.`);
+  }
+  return issues;
+}
+function fmtSeat(v){return Number.isInteger(v)?String(v):(Math.floor(v)?Math.floor(v):'')+'½';}
+function updateResults(){
+  const nb=voters.reduce((a,b)=>a+b,0);
+  $('popvote').innerHTML=`Popular vote: <b class="blue">Blue ${(100*nb/N).toFixed(0)}%</b> (${nb} of ${N}) · <b class="red">Red ${(100*(N-nb)/N).toFixed(0)}%</b> (${N-nb})`;
+  const issues=validate();const valid=!issues.length;
+  const {b,n}=districtCounts(dist);
+  let rows='<tr><th>District</th><th>Blue</th><th>Red</th><th>Winner</th></tr>';
+  let bw=0,rw=0,t=0;
+  for(let d=0;d<D;d++){
+    const r=n[d]-b[d];let w='—';
+    if(n[d]===K){if(b[d]>r){w='<b class="blue">Blue</b>';bw++;}else if(r>b[d]){w='<b class="red">Red</b>';rw++;}else{w='<span class="muted">Tie</span>';t++;}}
+    rows+=`<tr><td><span class="sw" style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${distColor(d)};border:1px solid #0003"></span> ${d+1}</td><td>${b[d]}</td><td>${r}</td><td>${w}</td></tr>`;
+  }
+  $('tally').innerHTML=rows;
+  $('seats').innerHTML=`Seats: <span class="blue">Blue ${bw}</span> · <span class="red">Red ${rw}</span>`+(t?` · <span class="muted">Ties ${t}</span>`:'')+(valid?'':' <span class="small">(map not finished)</span>');
+  let bar='';for(let i=0;i<bw;i++)bar+='<div style="background:var(--blue)"></div>';for(let i=0;i<t;i++)bar+='<div style="background:#cbd5e1"></div>';for(let i=0;i<rw;i++)bar+='<div style="background:var(--red)"></div>';for(let i=bw+t+rw;i<D;i++)bar+='<div style="background:#f1f5f9;border:1px dashed #cbd5e1"></div>';
+  $('seatbar').innerHTML=bar;
+  $('validity').innerHTML=valid?'<div class="ok">✓ Legal map: equal sizes, every district connected.</div>':issues.map(s=>`<div class="warn">• ${s}</div>`).join('');
+  // metrics
+  if(valid){
+    const need=Math.floor(K/2)+1;let wb=0,wr=0;const shares=[];
+    for(let d=0;d<D;d++){const r=K-b[d];shares.push(b[d]/K);
+      if(b[d]>r){wb+=b[d]-need;wr+=r;}else if(r>b[d]){wr+=r-need;wb+=b[d];}}
+    const eg=(wb-wr)/N;
+    const sorted=shares.slice().sort((a,b)=>a-b);const med=D%2?sorted[(D-1)/2]:(sorted[D/2-1]+sorted[D/2])/2;const mean=shares.reduce((a,b)=>a+b,0)/D;
+    const egTxt=Math.abs(eg)<1e-9?'0% (balanced)':`${(100*Math.abs(eg)).toFixed(1)}% in favor of ${eg>0?'<span class="red">Red</span>':'<span class="blue">Blue</span>'}`;
+    $('metrics').innerHTML=`Wasted votes: Blue ${wb}, Red ${wr} → <b>efficiency gap</b> ${egTxt}.<br>`+
+      `Blue's vote share in the median district: ${(100*med).toFixed(0)}% vs. mean ${(100*mean).toFixed(0)}% `+
+      `(<b>mean–median</b> ${(100*(med-mean)).toFixed(0)} pts; negative means the map tilts against Blue).<br>`+
+      `Seat share for Blue: ${(100*blueSeatValue({bw,rw,t})/D).toFixed(0)}% vs. vote share ${(100*nb/N).toFixed(0)}%.`;
+  } else $('metrics').innerHTML='Finish a legal map to see fairness measures.';
+  // challenge
+  const ch=$('challenge').value;let cr='';
+  if(ch){
+    if(!valid)cr='<span class="muted">Finish a legal map first.</span>';
+    else{
+      let ok=false,na=false;
+      if(ch==='blueMaj')ok=bw>D/2; if(ch==='redMaj')ok=rw>D/2;
+      if(ch==='blueSweep')ok=bw===D; if(ch==='redSweep')ok=rw===D; if(ch==='noTies')ok=t===0;
+      if(ch==='minorityMaj'){if(2*nb===N)na=true;else ok=(2*nb<N)?bw>D/2:rw>D/2;}
+      cr=na?'<span class="muted">Not possible here: the vote is exactly 50/50.</span>':ok?'<span class="ok">✓ Done!</span>':'<span class="warn">Not yet</span>';
+    }
+  }
+  $('challengeResult').innerHTML=cr;
+  return valid;
+}
+
+/* ---------- histogram ---------- */
+function drawHist(el,cats,counts,opts){
+  const W=520,H=210,ml=36,mr=10,mt=18,mb=40;const pw=W-ml-mr,ph=H-mt-mb;
+  const total=counts.reduce((a,b)=>a+b,0)||1;const maxc=Math.max(...counts,1);
+  const bw=pw/cats.length;
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" font-size="12">`;
+  s+=`<line x1="${ml}" y1="${mt+ph}" x2="${W-mr}" y2="${mt+ph}" stroke="#9ca3af"/>`;
+  const step=Math.ceil(cats.length/16);
+  cats.forEach((c,i)=>{
+    const h=ph*counts[i]/maxc,x=ml+i*bw+bw*0.12,w=bw*0.76,y=mt+ph-h;
+    const hl=opts.highlight!=null&&Math.abs(c-opts.highlight)<1e-9;
+    s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${hl?'#f59e0b':(opts.color||'#64748b')}"/>`;
+    if(counts[i]&&cats.length<=24)s+=`<text x="${x+w/2}" y="${y-4}" text-anchor="middle" fill="#374151">${(()=>{const q=100*counts[i]/total;return q.toFixed(q<0.1?2:q<1?1:0);})()}%</text>`;
+    if(i%step===0)s+=`<text x="${ml+i*bw+bw/2}" y="${mt+ph+15}" text-anchor="middle" fill="#374151">${opts.fmt?opts.fmt(c):c}</text>`;
+  });
+  if(opts.line!=null){
+    const lo=cats[0],hi=cats[cats.length-1];const x=ml+bw/2+(cats.length>1?(opts.line-lo)/(hi-lo)*(pw-bw):0);
+    s+=`<line x1="${x}" y1="${mt-6}" x2="${x}" y2="${mt+ph}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+    s+=`<text x="${x+4}" y="${mt}" fill="#b45309">${opts.lineLabel||''}</text>`;
+  }
+  s+=`<text x="${ml+pw/2}" y="${H-6}" text-anchor="middle" fill="#6b7280">${opts.xlabel}</text></svg>`;
+  el.innerHTML=s;
+}
+
+/* ---------- ensemble ---------- */
+let ensBest={blue:-1,red:-1};
+function updateEnsembleView(){
+  if(!ensemble)return;
+  const plans=ensemble.plans;const step=(tieRule==='split'&&K%2===0)?0.5:1;
+  const cats=[];for(let v=0;v<=D+1e-9;v+=step)cats.push(v);
+  const counts=new Array(cats.length).fill(0);
+  let maxV=-1,minV=1e9;ensBest={blue:-1,red:-1};
+  const vals=new Float32Array(plans.length);
+  for(let p=0;p<plans.length;p++){
+    const o=outcome(plans[p]);const v=blueSeatValue(o);vals[p]=v;
+    counts[Math.round(v/step)]++;
+    if(v>maxV){maxV=v;ensBest.blue=p;} if(v<minV){minV=v;ensBest.red=p;}
+  }
+  const valid=!validate().length;let cur=null;
+  if(valid)cur=blueSeatValue(outcome(dist));
+  drawHist($('ensHist'),cats,counts,{highlight:cur,xlabel:'Seats won by Blue'+(cur!=null?' (orange = your map)':''),fmt:fmtSeat,color:'#3b5bdb'});
+  const tot=plans.length;let mean=0;for(const v of vals)mean+=v;mean/=tot;
+  let txt=`Average across maps: Blue wins <b>${mean.toFixed(2)}</b> of ${D} seats. Range: ${fmtSeat(minV)} to ${fmtSeat(maxV)}.`;
+  if(cur!=null){
+    let ge=0,le=0;for(const v of vals){if(v>=cur-1e-9)ge++;if(v<=cur+1e-9)le++;}
+    txt+=`<br>Your map gives Blue <b>${fmtSeat(cur)}</b>. Of all ${ensemble.complete?'':'sampled '}maps, <b>${(100*ge/tot).toFixed(1)}%</b> give Blue at least that many seats and <b>${(100*le/tot).toFixed(1)}%</b> give at most that many.`;
+  } else txt+='<br><span class="muted">Finish a legal map to see where it falls.</span>';
+  $('ensStats').innerHTML=txt;$('ensLoad').style.display='flex';
+}
+function runEnsemble(exact){
+  $('ensStatus').textContent=exact?'Listing every legal map… (larger grids can take 10–20 seconds)':'Drawing random maps…';
+  $('ensHist').innerHTML='';$('ensStats').innerHTML='';
+  setTimeout(()=>{
+    let res=null,note='';
+    if(exact){
+      res=enumeratePlans(20000,600000);
+      if(res.complete)note=`Exact: all ${res.plans.length.toLocaleString()} legal ways to split this grid into ${D} connected districts of ${K}.`;
+      else{res=null;note='Too many maps to list on this grid, so here are 1,000 random ones instead. ';}
+    }
+    if(!res){
+      const plans=[];for(let i=0;i<1000;i++){const p=randomPlan();if(p)plans.push(p);}
+      res={plans,complete:false};
+      note+=`Random sample of ${plans.length.toLocaleString()} legal maps (random spanning-tree method; close to, but not exactly, uniform).`;
+    }
+    ensemble=res;$('ensStatus').textContent=note;updateEnsembleView();
+  },30);
+}
+$('enumBtn').onclick=()=>runEnsemble(true);
+$('sampleBtn').onclick=()=>runEnsemble(false);
+$('tieRule').onchange=e=>{tieRule=e.target.value;refresh();};
+function loadPlan(idx){if(!ensemble||idx<0)return;snapshot();dist=Array.from(ensemble.plans[idx]);refresh();}
+$('loadBlue').onclick=()=>loadPlan(ensBest.blue);
+$('loadRed').onclick=()=>loadPlan(ensBest.red);
+$('loadRand').onclick=()=>ensemble&&loadPlan(Math.floor(Math.random()*ensemble.plans.length));
+
+/* ---------- voters ---------- */
+function randomVoters(pct,clus){
+  let s=Array.from({length:N},()=>Math.random());
+  for(let p=0;p<clus;p++)s=s.map((v,i)=>{let t=v,c=1;for(const w of nbrs[i]){t+=s[w];c++;}return t/c+Math.random()*1e-6;});
+  const nb=Math.round(pct/100*N);const idx=[...Array(N).keys()].sort((a,b)=>s[b]-s[a]);
+  voters=new Array(N).fill(0);for(let j=0;j<nb;j++)voters[idx[j]]=1;
+}
+$('pct').oninput=e=>{gridPct=+e.target.value;$('pctOut').textContent=gridPct+'%';};
+$('clus').oninput=e=>{gridClus=+e.target.value;$('clusOut').textContent=gridClus+(gridClus===0?' (random)':'');};
+$('randVotersBtn').onclick=()=>{snapshot();randomVoters(gridPct,gridClus);pollCells.clear();refresh();};
+$('swapBtn').onclick=()=>{snapshot();voters=voters.map(v=>1-v);refresh();};
+function loadPreset(name){
+  if(name==='half'){newGrid(4,4,4);voters=voters.map((_,i)=>i%C<2?1:0);}
+  if(name==='classic'){newGrid(5,5,5);voters=voters.map((_,i)=>i%C<3?1:0);}
+  if(name==='checker'){newGrid(4,4,4);voters=voters.map((_,i)=>(Math.floor(i/C)+i%C)%2?0:1);}
+  if(name==='city'){newGrid(6,6,9);const cy=2.5,cx=2.5;const idx=[...Array(N).keys()].sort((a,b)=>{const da=(Math.floor(a/C)-cy)**2+(a%C-cx)**2,db=(Math.floor(b/C)-cy)**2+(b%C-cx)**2;return da-db||a-b;});voters=new Array(N).fill(0);for(let j=0;j<14;j++)voters[idx[j]]=1;voters[3]=1;}
+  if(name==='big'){newGrid(9,9,9);randomVoters(55,4);}
+  refresh(true);
+}
+$('preset').onchange=e=>{if(e.target.value)loadPreset(e.target.value);e.target.value='';};
+
+/* ---------- polls ---------- */
+function samplePoll(n){const idx=[...Array(N).keys()];for(let i=0;i<n;i++){const j=i+Math.floor(Math.random()*(N-i));[idx[i],idx[j]]=[idx[j],idx[i]];}return idx.slice(0,n);}
+function pollN(){return Math.max(1,Math.min(N,Math.floor(+$('pollN').value||1)));}
+$('pollBtn').onclick=()=>{
+  const n=pollN();const s=samplePoll(n);pollCells=new Set(s);
+  const nb=s.reduce((a,i)=>a+voters[i],0);const p=nb/n;const se=Math.sqrt(p*(1-p)/n);
+  const truth=voters.reduce((a,b)=>a+b,0)/N;
+  $('pollOut').innerHTML=`Sampled ${n} voters (outlined in yellow): ${nb} Blue → estimate <b>${(100*p).toFixed(0)}%</b> Blue, `+
+    `95% CI about ${(100*Math.max(0,p-1.96*se)).toFixed(0)}% to ${(100*Math.min(1,p+1.96*se)).toFixed(0)}%. True share: ${(100*truth).toFixed(0)}%.`+
+    (n<30?' <span class="small">(This CI is rough for samples this small.)</span>':'');
+  updateGrid();
+};
+$('poll500Btn').onclick=()=>{
+  const n=pollN();const counts=new Array(n+1).fill(0);
+  for(let t=0;t<500;t++){const s=samplePoll(n);counts[s.reduce((a,i)=>a+voters[i],0)]++;}
+  const cats=[...Array(n+1).keys()].map(k=>k/n);const truth=voters.reduce((a,b)=>a+b,0)/N;
+  drawHist($('pollHist'),cats,counts,{xlabel:`Share of Blue in each of 500 polls of size ${n}`,fmt:v=>Math.round(100*v)+'%',line:truth,lineLabel:`true ${Math.round(100*truth)}%`,color:'#64748b'});
+  let m=0;counts.forEach((c,k)=>m+=c*k/n);m/=500;
+  $('pollOut').innerHTML=`500 random polls of ${n} voters. Average estimate: <b>${(100*m).toFixed(1)}%</b> Blue vs. true ${(100*truth).toFixed(1)}%. Random polls are unbiased; districts don't have to be.`;
+};
+$('pollClearBtn').onclick=()=>{pollCells.clear();$('pollOut').innerHTML='';$('pollHist').innerHTML='';updateGrid();};
+
+/* ---------- setup controls ---------- */
+function fillK(r,c,keep){
+  const n=r*c,sel=$('ksel');sel.innerHTML='';
+  for(let k=3;k<=n/2;k++)if(n%k===0){const o=document.createElement('option');o.value=k;o.textContent=`${k} (${n/k} districts${k%2?'':', ties possible'})`;sel.appendChild(o);}
+  if(keep&&[...sel.options].some(o=>+o.value===keep))sel.value=keep;
+}
+function syncSetupControls(){$('rows').value=R;$('cols').value=C;fillK(R,C,K);$('gridInfo').textContent=`Current grid: ${R}×${C}, ${D} districts of ${K} voters.`;}
+for(const id of ['rows','cols'])for(let v=3;v<=10;v++){const o=document.createElement('option');o.value=v;o.textContent=v;$(id).appendChild(o);}
+$('rows').onchange=$('cols').onchange=()=>fillK(+$('rows').value,+$('cols').value,+$('ksel').value);
+$('applyGrid').onclick=()=>{newGrid(+$('rows').value,+$('cols').value,+$('ksel').value);randomVoters(gridPct,gridClus);refresh(true);};
+
+/* ---------- share link ---------- */
+function encode(){return `r=${R}&c=${C}&k=${K}&v=${voters.join('')}&d=${dist.map(d=>d<0?'.':d.toString(36)).join('')}`;}
+function decode(h){
+  try{
+    const q=new URLSearchParams(h.replace(/^#/,''));const r=+q.get('r'),c=+q.get('c'),k=+q.get('k');
+    if(!(r>=3&&r<=10&&c>=3&&c<=10&&k>=3&&(r*c)%k===0&&k<=r*c/2))return false;
+    newGrid(r,c,k);const v=q.get('v')||'',d=q.get('d')||'';
+    voters=voters.map((_,i)=>v[i]==='1'?1:0);
+    dist=dist.map((_,i)=>{const ch=d[i];if(!ch||ch==='.')return -1;const x=parseInt(ch,36);return x<D?x:-1;});
+    return true;
+  }catch(e){return false;}
+}
+$('shareBtn').onclick=async()=>{
+  const url=location.href.split("#")[0]+"#"+encode();location.hash=encode();
+  const out=$('shareout');out.style.display='block';out.value=url;out.select();
+  try{await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied ✓';}catch(e){$('shareBtn').textContent='Copy the link below';}
+  setTimeout(()=>$('shareBtn').textContent='Copy link to this map',2500);
+};
+
+/* ---------- refresh ---------- */
+function refresh(full){
+  if(full){buildGrid();setMode(mode);syncSetupControls();}
+  updateGrid();updateResults();if(mode==='districts')buildPalette();
+  if(ensemble)updateEnsembleView();
+}
+$('challenge').onchange=()=>updateResults();
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{buildGrid();updateGrid();},150);});
+
+/* ---------- start ---------- */
+if(!(location.hash&&decode(location.hash)))loadPreset('half');
+refresh(true);
+</script>
+</body>
+</html>
