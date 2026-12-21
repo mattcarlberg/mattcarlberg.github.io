@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M&amp;M bootstrap lab</title>
+<meta name="claude:search" content="A three-tab classroom simulator for bootstrapping the proportion of blue M&M candies. Students draw candies one at a time with replacement from a bag, build full class-sized bootstrap samples that stack on a dot plot, and generate thousands of samples at once on a dot plot to read off a bootstrap standard error and percentile confidence interval. Colorful candy dots on a chocolate-brown header, like an interactive statistics applet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a110c);--ink:light-dark(#24170f,#f5ede6);--mute:light-dark(#6d5a4e,#bba99c);--panel:light-dark(#f6f1ec,#2a1c15);--line:light-dark(#e3d8cf,#463228);--choc:#4a2c1c;--blue:#1f7fd0;--orange:#f37021;--green:#2a9d4b;--yellow:#fcd116;--red:#d42027;--brown:#6b4329;--accent:#fcd116}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 20px;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--blue);color:#fff}
+.alt{background:var(--panel);border:1px solid var(--line)}
+.c{display:inline-block;width:var(--s,30px);height:var(--s,30px);border-radius:50%;flex:none;background:radial-gradient(circle at 34% 28%,#ffffffb0 0 9%,#ffffff00 32%),var(--c);box-shadow:inset 0 -3px 0 #00000030,0 2px 3px #00000030}
+.c.pick{outline:4px solid var(--ink);outline-offset:2px;transform:scale(1.15)}
+.slot{display:inline-block;width:30px;height:30px;border-radius:50%;border:2px dashed var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{color:var(--mute);font-size:14px}
+.big{font-family:Fredoka,sans-serif;font-size:clamp(28px,5vw,44px);font-weight:600;line-height:1.05}
+.card{background:var(--panel);border-radius:18px;padding:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stats div{background:var(--panel);border-radius:14px;padding:12px 14px}
+.stats b{display:block;font-family:Fredoka,sans-serif;font-size:26px;font-weight:600}
+.stats span{color:var(--mute);font-size:14px}
+svg{display:block;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--choc);color:#fff}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:8px 0 18px;color:#f1dfd2;max-width:62ch}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav button{background:#ffffff1f;color:#fff}
+nav button[aria-selected=true]{background:var(--accent);color:#24170f}
+</style>
+<header class="band">
+  <div class="wrap">
+    <h1>M&amp;M bootstrap lab</h1>
+    <p>How sure can we be about the proportion of blue M&amp;Ms? Resample our own candy, with replacement, and watch the uncertainty appear.</p>
+    <nav role="tablist" aria-label="Lab steps">
+      <button role="tab" data-t="one-bag" id="t-one-bag">1. One bag by hand</button>
+      <button role="tab" data-t="class-sample" id="t-class-sample">2. One class-size sample</button>
+      <button role="tab" data-t="many-samples" id="t-many-samples">3. Many samples</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+.step{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:12px;padding:4px 6px 4px 10px}
+.step span{flex:1}
+.step button{min-height:36px;min-width:36px;padding:0;background:var(--panel)}
+.step b{width:2ch;text-align:center}
+#bag,#tray{display:flex;flex-wrap:wrap;gap:8px;min-height:40px}
+#tray{padding:14px;border-radius:16px;background:var(--panel)}
+#hist1{display:flex;flex-wrap:wrap;gap:6px}
+#hist1 span{background:var(--panel);border-radius:999px;padding:2px 10px;font-weight:700}
+</style>
+<section class="band" id="p-one-bag" role="tabpanel" aria-labelledby="t-one-bag">
+  <div class="wrap">
+    <div>
+      <h2>Your bag</h2>
+      <p class="note" style="margin:6px 0 4px">Everyone starts with this same bag. Each draw picks one candy at random, records its color, and puts it back.</p>
+      <p style="margin:0 0 12px"><strong id="n1"></strong></p>
+      <div id="bag"></div>
+      <div class="row" style="margin-top:18px">
+        <button class="go" id="draw1">Draw one and replace</button>
+        <button class="alt" id="newSample">Start a new sample</button>
+      </div>
+      <h2 style="margin-top:26px">Bootstrap sample</h2>
+      <p id="r1" style="margin:6px 0 10px"></p>
+      <div id="tray"></div>
+      <p class="big" id="phat1" style="margin:14px 0 4px"></p>
+      <h3 style="margin-top:18px">Your bootstrap p̂* values</h3>
+      <div id="hist1" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+#kin label{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:12px;padding:6px 10px}
+#kin input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)}
+#grid{display:flex;flex-wrap:wrap;gap:3px;--s:13px}
+</style>
+<section class="band" id="p-class-sample" role="tabpanel" aria-labelledby="t-class-sample" hidden>
+  <div class="wrap">
+    <h2>Resample the whole class's M&amp;Ms</h2>
+    <p class="note" style="margin:6px 0 14px">One click draws a full bootstrap sample, the same size as the class's pooled data, with replacement. Its p̂* drops onto the dot plot.</p>
+    <div class="grid2">
+      <div>
+        <div class="row">
+          <button class="go" id="one">Draw 1 bootstrap sample</button>
+          <button class="alt" id="clear2">Clear plot</button>
+        </div>
+        <div class="stats" style="margin-top:16px">
+          <div><b id="s2n">0</b><span>samples drawn</span></div>
+          <div><b id="s2last">–</b><span>latest p̂*</span></div>
+          <div><b id="s2orig"></b><span>original p̂</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Pooled class counts</h3>
+        <p class="note" style="margin:4px 0 10px">Sample data: 12 bags of about 15. Replace with your class totals.</p>
+        <div id="kin"></div>
+        <p style="margin:10px 0 0"><strong id="n2"></strong></p>
+      </div>
+    </div>
+    <h3 style="margin-top:24px">Bootstrap p̂* values</h3>
+    <svg id="plot" height="180" role="img" aria-label="Dot plot of bootstrap sample proportions"></svg>
+    <h3 style="margin-top:20px">Latest bootstrap sample, sorted by color</h3>
+    <div id="grid" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.ctl label{display:grid;gap:4px;font-weight:700}
+.ctl select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+#interp{font-size:18px;max-width:70ch}
+</style>
+<section class="band" id="p-many-samples" role="tabpanel" aria-labelledby="t-many-samples" hidden>
+  <div class="wrap">
+    <h2>Thousands of bootstrap samples</h2>
+    <p class="note" style="margin:6px 0 10px">Every sample resamples the pooled class counts from tab 2. The middle of the dots gives the confidence interval; no formulas needed.</p>
+    <div class="card" style="margin-bottom:16px"><h3>Pooled class counts</h3><div id="pool3" class="row" style="margin-top:10px"></div><p style="margin:10px 0 0"><strong id="n3"></strong></p></div>
+    <div class="ctl">
+      <label for="B">Number of samples<select id="B"><option>100</option><option selected>1000</option><option>5000</option><option>10000</option></select></label>
+      <label for="lvl">Confidence level<select id="lvl"><option value="90">90%</option><option value="95" selected>95%</option><option value="99">99%</option></select></label>
+      <button class="go" id="gen">Generate</button>
+      <button class="alt" id="clear3">Clear graph</button>
+    </div>
+    <svg id="hist" height="300" style="margin-top:18px" role="img" aria-label="Dot plot of bootstrap sample proportions with confidence interval"></svg>
+    <p class="note" id="per3" style="margin:4px 0 0"></p>
+    <div class="stats" style="margin-top:14px">
+      <div><b id="s3ci">–</b><span id="s3cil">95% CI</span></div>
+      <div><b id="s3se">–</b><span>standard error: how spread out the dots are (their SD)</span></div>
+      <div><b id="s3o"></b><span>original p̂</span></div>
+    </div>
+    <p id="interp" style="margin-top:16px"></p>
+  </div>
+</section>
+
+<script>
+{
+const C=[
+ {n:'Blue',v:'var(--blue)',p:.24},{n:'Orange',v:'var(--orange)',p:.20},{n:'Green',v:'var(--green)',p:.16},
+ {n:'Yellow',v:'var(--yellow)',p:.14},{n:'Red',v:'var(--red)',p:.13},{n:'Brown',v:'var(--brown)',p:.13}];
+const BAG=[4,3,2,2,2,2];
+const TABS=['one-bag','class-sample','many-samples'];
+const $=i=>document.getElementById(i);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const f3=x=>x.toFixed(3);
+const candy=(i,s,extra='')=>`<i class="c" style="--c:${C[i].v}${s?';--s:'+s+'px':''}" ${extra}></i>`;
+let S;
+
+function expand(counts){const a=[];counts.forEach((k,i)=>{for(let j=0;j<k;j++)a.push(i)});return a}
+function pickByCounts(cum,n){const r=Math.random()*n;let i=0;while(r>=cum[i])i++;return i}
+function cumul(a){let t=0;return a.map(x=>t+=x)}
+
+/* ---------- Tab 1 ---------- */
+function r1(){
+  const n=sum(S.bag),ex=expand(S.bag);
+  $('bag').innerHTML=ex.map((c,j)=>candy(c,0,`data-j="${j}"`)).join('');
+  const blue=S.bag[0];
+  $('n1').textContent=`n = ${n}, blue = ${blue}, p̂ = ${n?f3(blue/n):'–'}`;
+  const t=S.tray;
+  $('tray').innerHTML=t.map(c=>candy(c)).join('')+'<i class="slot"></i>'.repeat(Math.max(0,n-t.length));
+  const bt=t.filter(c=>c===0).length;
+  $('r1').textContent=n?`Drawn ${t.length} of ${n}. Blue so far: ${bt}.`:'Add some candies to the bag first.';
+  $('phat1').textContent=n&&t.length===n?`p̂* = ${bt}/${n} = ${f3(bt/n)}`:'';
+  $('hist1').innerHTML=S.hist1.length?S.hist1.map(k=>`<span>${f3(k/n)}</span>`).join(''):'<span class="note" style="background:none;padding:0;font-weight:400">None yet. Fill a sample to record one.</span>';
+  const full=t.length>=n||!n;
+  $('draw1').disabled=full;
+}
+function drawOne(){
+  const n=sum(S.bag);if(!n||S.tray.length>=n)return;
+  const ex=expand(S.bag),j=Math.floor(Math.random()*n);
+  S.tray.push(ex[j]);
+  if(S.tray.length===n)S.hist1.push(S.tray.filter(c=>c===0).length);
+  r1();
+  const el=document.querySelector(`#bag [data-j="${j}"]`);
+  if(el){el.classList.add('pick');setTimeout(()=>el.classList.remove('pick'),450)}
+}
+$('draw1').onclick=drawOne;
+$('newSample').onclick=()=>{S.tray=[];r1()};
+
+/* ---------- shared plotting ---------- */
+function niceTicks(a,b,m=5){
+  const raw=(b-a)/m,mag=10**Math.floor(Math.log10(raw)),nr=raw/mag;
+  const st=(nr<1.5?1:nr<3?2:nr<7?5:10)*mag,out=[];
+  for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)out.push(+v.toFixed(6));
+  return {out,dec:st<.01?3:2};
+}
+function domain(ks,n,p){
+  const sd=Math.sqrt(n*p*(1-p))||1.5;
+  let k0=Math.max(0,Math.floor(n*p-4.5*sd)),k1=Math.min(n,Math.ceil(n*p+4.5*sd));
+  for(const k of ks){if(k<k0)k0=k;if(k>k1)k1=k}
+  if(k1===k0){k0=Math.max(0,k0-1);k1=Math.min(n,k1+1)}
+  return [k0,k1];
+}
+function axis(w,H,x,a,b,y0){
+  const {out,dec}=niceTicks(a,b);
+  return `<line x1="20" x2="${w-20}" y1="${y0}" y2="${y0}" stroke="var(--mute)"/>`+
+   out.map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${y0}" y2="${y0+5}" stroke="var(--mute)"/><text x="${x(v)}" y="${y0+20}" text-anchor="middle" font-size="13" fill="var(--mute)">${v.toFixed(dec)}</text>`).join('');
+}
+
+/* ---------- Tab 2 ---------- */
+function n2(){return sum(S.cls)}
+function r2head(){
+  const n=n2();
+  $('n2').textContent=`n = ${n}, blue = ${S.cls[0]}, p̂ = ${n?f3(S.cls[0]/n):'–'}`;
+  $('s2orig').textContent=n?f3(S.cls[0]/n):'–';
+  $('pool3').innerHTML=C.map((c,i)=>`<span class="row" style="gap:6px">${candy(i,22)}${c.n} ${S.cls[i]}</span>`).join('');
+  $('n3').textContent=$('n2').textContent;
+  $('s3o').textContent=$('s2orig').textContent;
+  $('one').disabled=!n;$('gen').disabled=!n;
+}
+function buildInputs(){
+  $('kin').innerHTML=C.map((c,i)=>`<label for="k${i}">${candy(i,20)}<span style="flex:1">${c.n}</span><input id="k${i}" type="number" min="0" max="5000" inputmode="numeric" value="${S.cls[i]}" style="max-width:80px"></label>`).join('');
+}
+$('kin').addEventListener('input',e=>{
+  const m=/^k(\d)$/.exec(e.target.id);if(!m)return;
+  S.cls[+m[1]]=Math.max(0,Math.floor(+e.target.value||0));
+  S.dots=[];S.last=null;S.ks=[];r2head();r2();r3();
+});
+function r2(){
+  const n=n2();
+  $('s2n').textContent=S.dots.length;
+  $('s2last').textContent=S.dots.length&&n?f3(S.dots[S.dots.length-1]/n):'–';
+  $('grid').innerHTML=S.last?S.last.map((k,i)=>candy(i,13).repeat(k)).join(''):'<span class="note">Draw a sample to see it here.</span>';
+  drawDots();
+}
+function drawDots(){
+  const svg=$('plot'),w=svg.clientWidth||640,n=n2();
+  if(!n||!S.dots.length){svg.setAttribute('height',120);svg.setAttribute('viewBox',`0 0 ${w} 120`);
+    svg.innerHTML=`<text x="${w/2}" y="64" text-anchor="middle" fill="var(--mute)" font-size="15">Click “Draw 1 bootstrap sample” to add the first dot.</text>`;return}
+  const p=S.cls[0]/n,[k0,k1]=domain(S.dots,n,p);
+  const x=v=>20+(v-k0/n)/((k1-k0)/n)*(w-40);
+  const step=(w-40)/(k1-k0+1);
+  const cnt={};let mx=0;for(const k of S.dots){cnt[k]=(cnt[k]||0)+1;if(cnt[k]>mx)mx=cnt[k]}
+  let r=Math.max(2,Math.min(8,step/2-.5));
+  let H=Math.min(340,Math.max(150,mx*2*r+70));
+  if(mx*2*r>H-70)r=(H-70)/(2*mx);
+  const y0=H-32,seen={};
+  let dots='';
+  S.dots.forEach((k,i)=>{const j=seen[k]=(seen[k]||0)+1;const last=i===S.dots.length-1;
+    dots+=`<circle cx="${x(k/n)}" cy="${y0-r-(j-1)*2*r}" r="${Math.max(1,r-.6)}" fill="${last?'var(--accent)':'var(--blue)'}" ${last?'stroke="var(--ink)" stroke-width="1.5"':''}/>`});
+  svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${w} ${H}`);
+  svg.innerHTML=`<line x1="${x(p)}" x2="${x(p)}" y1="14" y2="${y0}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${x(p)+6}" y="14" font-size="13" fill="var(--ink)" dominant-baseline="hanging">original p̂</text>`+axis(w,H,x,k0/n,k1/n,y0)+dots;
+}
+$('one').onclick=()=>{
+  const n=n2();if(!n)return;
+  const cum=cumul(S.cls),c=[0,0,0,0,0,0];
+  for(let i=0;i<n;i++)c[pickByCounts(cum,n)]++;
+  S.last=c;S.dots.push(c[0]);r2();
+};
+$('clear2').onclick=()=>{S.dots=[];S.last=null;r2()};
+
+/* ---------- Tab 3 ---------- */
+function ci(ks,lvl){
+  const s=[...ks].sort((a,b)=>a-b),B=s.length,a=(1-lvl/100)/2;
+  return [s[Math.floor(a*B)],s[Math.min(B-1,Math.ceil((1-a)*B)-1)]];
+}
+function r3(){
+  const n=n2(),lvl=S.level;
+  $('s3cil').textContent=`${lvl}% percentile CI`;
+  if(!S.ks.length||!n){$('s3ci').textContent='–';$('s3se').textContent='–';
+    $('interp').textContent='Choose how many samples and a confidence level, then click Generate.';drawHist();return}
+  const ks=S.ks,B=ks.length,m=sum(ks)/B;
+  const sd=Math.sqrt(ks.reduce((t,k)=>t+(k-m)**2,0)/(B-1))/n;
+  const [lo,hi]=ci(ks,lvl);
+  $('s3ci').textContent=`(${f3(lo/n)}, ${f3(hi/n)})`;
+  $('s3se').textContent=f3(sd);
+  $('interp').textContent=`We are ${lvl}% confident that between ${(lo/n*100).toFixed(1)}% and ${(hi/n*100).toFixed(1)}% of all M&Ms are blue. This range comes from the middle ${lvl}% of ${B.toLocaleString()} bootstrap p̂* values.`;
+  drawHist(lo,hi);
+}
+function drawHist(lo,hi){
+  const svg=$('hist'),w=svg.clientWidth||640,H=300,n=n2(),ks=S.ks;
+  svg.setAttribute('viewBox',`0 0 ${w} ${H}`);
+  $('per3').textContent='';
+  if(!ks.length||!n){svg.innerHTML=`<text x="${w/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="15">No samples yet.</text>`;return}
+  const p=S.cls[0]/n,[k0,k1]=domain(ks,n,p);
+  const cnt={};let mx=0;for(const k of ks){cnt[k]=(cnt[k]||0)+1;if(cnt[k]>mx)mx=cnt[k]}
+  const x=v=>20+(v-(k0-.5)/n)/((k1-k0+1)/n)*(w-40),y0=H-32,top=40,room=y0-top;
+  const step=(w-40)/(k1-k0+1);
+  let per=1,r=Math.min(step/2,room/(2*mx),8);
+  if(r<1.5){r=1.5;per=Math.ceil(mx*2*r/room)}
+  let dots='';
+  for(const k in cnt){const m=Math.ceil(cnt[k]/per),inside=+k>=lo&&+k<=hi,cx=x(k/n);
+    for(let j=0;j<m;j++)dots+=`<circle cx="${cx}" cy="${y0-r-j*2*r}" r="${Math.max(1,r-.4)}" fill="var(--blue)" opacity="${inside?1:.3}"/>`}
+  if(per>1)$('per3').textContent=`Each dot stands for ${per} bootstrap samples.`;
+  const lx=x(lo/n),hx=x(hi/n);
+  svg.innerHTML=dots+
+   `<line x1="${lx}" x2="${lx}" y1="${top-14}" y2="${y0}" stroke="var(--ink)" stroke-width="2"/><line x1="${hx}" x2="${hx}" y1="${top-14}" y2="${y0}" stroke="var(--ink)" stroke-width="2"/>`+
+   `<text x="${lx-6}" y="${top-18}" text-anchor="end" font-size="14" font-weight="700" fill="var(--ink)">${f3(lo/n)}</text><text x="${hx+6}" y="${top-18}" font-size="14" font-weight="700" fill="var(--ink)">${f3(hi/n)}</text>`+
+   `<line x1="${x(p)}" x2="${x(p)}" y1="${top}" y2="${y0}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>`+
+   axis(w,H,x,(k0-.5)/n,(k1+.5)/n,y0);
+}
+$('clear3').onclick=()=>{S.ks=[];r3()};
+$('gen').onclick=()=>{
+  const n=n2();if(!n)return;
+  const B=+$('B').value,p=S.cls[0]/n,ks=new Array(B);
+  for(let b=0;b<B;b++){let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;ks[b]=k}
+  S.B=B;S.ks=ks;r3();
+};
+$('B').onchange=()=>{S.B=+$('B').value};
+$('lvl').onchange=()=>{S.level=+$('lvl').value;r3()};
+
+/* ---------- tabs ---------- */
+function show(t){
+  if(!TABS.includes(t))t='one-bag';S.tab=t;
+  TABS.forEach(id=>{$('p-'+id).hidden=id!==t;$('t-'+id).setAttribute('aria-selected',id===t)});
+  if(t==='class-sample')drawDots();if(t==='many-samples')r3();
+}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-t]');if(b){location.hash=b.dataset.t;show(b.dataset.t)}};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+const ro=new ResizeObserver(()=>{drawDots();r3()});
+
+function start(d){
+  S=Object.assign({tab:'one-bag',bag:[4,3,2,2,2,2],tray:[],hist1:[],cls:[43,36,29,25,24,23],dots:[],last:null,B:1000,level:95,ks:[]},d||{});
+  S.bag=BAG.slice();
+  $('B').value=String(S.B);$('lvl').value=String(S.level);
+  buildInputs();r1();r2head();r2();r3();
+  show(location.hash.slice(1)||S.tab);
+  ro.observe($('plot'));ro.observe($('hist'));
+  window.claude?.hot?.snapshot?.(()=>S);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
